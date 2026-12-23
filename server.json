@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.ilyakasterinbn-maker/perp-funding-mcp",
+  "title": "PerpLab Funding, Bridge & Wallet MCP",
+  "description": "Zero-dependency MCP server for 3-venue perpetual funding arbitrage (Hyperliquid 1h normalized to 8h, Bybit v5, OKX v5), exact liquidation math, 9-chain Relay v2 bridge quotes, and 8-chain read-only EVM gas scanning.",
+  "version": "2.0.0",
+  "repository": {
+    "url": "https://github.com/ilyakasterinbn-maker/perp-funding-cli",
+    "source": "github"
+  },
+  "websiteUrl": "https://ilyakasterinbn-maker.github.io/",
+  "license": "MIT",
+  "transport": {
+    "type": "stdio"
+  },
+  "runtime": {
+    "command": "node",
+    "args": ["bin/perp-funding-mcp.mjs"],
+    "minNodeVersion": "18.0.0"
+  },
+  "tools": [
+    "scan_funding_arbitrage",
+    "calculate_liquidation",
+    "quote_cross_chain_bridge",
+    "scan_multichain_wallet"
+  ]
+}

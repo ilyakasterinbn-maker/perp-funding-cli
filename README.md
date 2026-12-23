@@ -28,9 +28,9 @@ node bin/perp-funding.mjs bridge-quote --from base:USDC --to solana:SOL --amount
 node bin/perp-funding.mjs gas-check --address 0x04C47BACa7ffb1678ac27a5D1D1f21277851eAf0
 ```
 
-## MCP Server (Claude Desktop / Cursor / AI Agents)
+## MCP Server (Claude Desktop / Cursor / Windsurf / AI Agents)
 
-Exposes 4 live tools: `scan_funding_arbitrage`, `calculate_liquidation`, `quote_cross_chain_bridge`, `scan_multichain_wallet`.
+Exposes 4 live tools: `scan_funding_arbitrage`, `calculate_liquidation`, `quote_cross_chain_bridge`, `scan_multichain_wallet`. Manifest: [`server.json`](./server.json). Zero API keys required.
 
 ```json
 {
@@ -42,6 +42,8 @@ Exposes 4 live tools: `scan_funding_arbitrage`, `calculate_liquidation`, `quote_
   }
 }
 ```
+
+Works identically in Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`), and Windsurf (`~/.codeium/windsurf/mcp_config.json`).
 
 ## Free Hourly Funding Alerts (GitHub Actions)
 1. Fork this repository.
