@@ -1,0 +1,23 @@
+name: Hourly Funding Rate Alerts
+
+on:
+  schedule:
+    - cron: '5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check-spreads:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Scan Hyperliquid / Bybit / OKX funding spreads
+        env:
+          MIN_APR: ${{ vars.MIN_APR || '40' }}
+          MIN_VOL_USD: ${{ vars.MIN_VOL_USD || '5000000' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node src/alerts.mjs

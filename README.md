@@ -1,41 +1,52 @@
-# perp-funding-cli
+# perp-funding-cli v2.0.0
 
-Zero-dependency Node.js (`>=18`) CLI and ESM library for scanning live **cross-exchange perpetual funding-rate arbitrage spreads** across **Bybit, OKX, and Hyperliquid** — plus exact fee-adjusted liquidation prices.
+Zero-dependency **CLI, ESM library, stdio MCP server & free GitHub Actions alert bot** for:
+1. **3-Venue Perpetual Funding Arbitrage** (`Hyperliquid` 1h normalized to 8h, `Bybit v5`, `OKX v5`) with VIP-0 taker fees & breakeven days.
+2. **Exact Liquidation & Fee Calculator** (`Hyperliquid`, `Bybit`, `OKX`).
+3. **9-Chain Cross-Chain Bridge Quotes** (`Relay Protocol v2` across Base, Arbitrum, Ethereum, Optimism, Polygon, HyperEVM, BNB Chain, Avalanche, and Solana; disclosed `0.30%` routing fee on web execution links).
+4. **8-Chain Read-Only EVM Gas & USDC Wallet Scanner** (`eth_getBalance` + ERC-20 `balanceOf`).
 
-> **Interactive Browser Dashboard:** [PerpLab Funding Arbitrage Scanner](https://ilyakasterinbn-maker.github.io/hyperliquid-funding-scanner/) · [Liquidation Calculator](https://ilyakasterinbn-maker.github.io/liquidation-calculator/) · [CLMM IL Simulator](https://ilyakasterinbn-maker.github.io/clmm-impermanent-loss/)
+> **Interactive Web Suite:** [Hyperliquid Arb Scanner](https://ilyakasterinbn-maker.github.io/hyperliquid-funding-scanner/) · [9-Chain Bridge & Solana Swap](https://ilyakasterinbn-maker.github.io/swap/) · [8-Chain Wallet & Gas Scanner](https://ilyakasterinbn-maker.github.io/wallet-scanner/) · [MEV-Protected CoW Swap](https://ilyakasterinbn-maker.github.io/mev-swap/) · [Bridge Fee Comparator](https://ilyakasterinbn-maker.github.io/bridge-fee-calculator/)
 
-## Why?
-Most traders compare headline funding rates across exchanges with **different settlement intervals** (Hyperliquid settles every **1 hour**, Bybit & OKX settle every **8 hours**) and ignore round-trip taker fees. `perp-funding-cli` normalizes all rates to an 8-hour basis, accounts for exact VIP-0 taker fees (`4.5 bps` Hyperliquid, `5.0 bps` OKX, `5.5 bps` Bybit), and prints breakeven days and recommended legs.
-
-## Quick Start
+## Quick Start (Zero Dependencies, Node >= 18)
 
 ```bash
 git clone https://github.com/ilyakasterinbn-maker/perp-funding-cli.git
 cd perp-funding-cli
 
-# Scan live 3-venue funding spreads (no API keys required)
+# 1. Live 3-venue funding arbitrage scan
 node bin/perp-funding.mjs scan --min-vol 5000000 --top 15
 
-# JSON output for bots / pipelines
-node bin/perp-funding.mjs scan --top 10 --json
-
-# Exact liquidation price & fee breakeven
+# 2. Exact liquidation price
 node bin/perp-funding.mjs liq --sym BTC --side long --lev 10 --margin 1000 --exchange hyperliquid
+
+# 3. Live cross-chain bridge quote (incl. HyperEVM & Solana)
+node bin/perp-funding.mjs bridge-quote --from base:USDC --to hyperevm:HYPE --amount 100
+node bin/perp-funding.mjs bridge-quote --from base:USDC --to solana:SOL --amount 100
+
+# 4. Read-only 8-chain EVM gas & USDC wallet scanner
+node bin/perp-funding.mjs gas-check --address 0x04C47BACa7ffb1678ac27a5D1D1f21277851eAf0
 ```
 
-## Library Usage
+## MCP Server (Claude Desktop / Cursor / AI Agents)
 
-```js
-import { scanCrossExchange, calcFundingArb, calcLiquidation } from './src/index.mjs';
+Exposes 4 live tools: `scan_funding_arbitrage`, `calculate_liquidation`, `quote_cross_chain_bridge`, `scan_multichain_wallet`.
 
-const top = await scanCrossExchange({ minVol: 5_000_000, top: 10, capital: 10_000, leverage: 2 });
-console.log(top);
+```json
+{
+  "mcpServers": {
+    "perp-funding": {
+      "command": "node",
+      "args": ["/path/to/perp-funding-cli/bin/perp-funding-mcp.mjs"]
+    }
+  }
+}
 ```
 
-## Web Tools & Guides
-- [Live Hyperliquid vs Bybit vs OKX Scanner](https://ilyakasterinbn-maker.github.io/hyperliquid-funding-scanner/)
-- [Funding Arbitrage Math & Fee Breakeven Guide](https://ilyakasterinbn-maker.github.io/guides/funding-rate-arbitrage-math/)
-- [Isolated vs Cross Liquidation Formulas](https://ilyakasterinbn-maker.github.io/guides/isolated-vs-cross-liquidation-formula/)
+## Free Hourly Funding Alerts (GitHub Actions)
+1. Fork this repository.
+2. Add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (and/or `DISCORD_WEBHOOK_URL`) under **Settings → Secrets and variables → Actions**.
+3. Enable **Hourly Funding Rate Alerts** in the **Actions** tab.
 
 ## License
 MIT

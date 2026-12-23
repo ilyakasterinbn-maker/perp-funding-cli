@@ -1,7 +1,12 @@
 /**
- * Zero-dependency perpetual funding arbitrage & liquidation math library.
- * Live public feeds: Bybit v5, OKX v5, Hyperliquid info API.
+ * Zero-dependency perpetual funding arbitrage, liquidation, cross-chain bridge quote
+ * & multi-chain EVM gas scanning library.
+ * Live public APIs: Bybit v5, OKX v5, Hyperliquid info, Relay Protocol v2, public EVM RPCs.
  */
+
+export const FEE_RECIPIENT_EVM = '0x04C47BACa7ffb1678ac27a5D1D1f21277851eAf0';
+export const DEFAULT_SOL_PREVIEW = '8K6XfMGqYu4URjbsLBrhXjDn3c1mNW3itzXnjk3FcEHG';
+export const PERPLAB_URL = 'https://ilyakasterinbn-maker.github.io';
 
 export const VENUES = {
   bybit: { name: 'Bybit', makerBps: 2.0, takerBps: 5.5, fundingHours: 8 },
@@ -9,13 +14,94 @@ export const VENUES = {
   hyperliquid: { name: 'Hyperliquid', makerBps: 1.5, takerBps: 4.5, fundingHours: 1 },
 };
 
-async function fetchJson(url, options = {}, timeoutMs = 8000) {
+export const CHAINS = {
+  base: {
+    id: 8453, name: 'Base', nativeSym: 'ETH', rpc: 'https://base-rpc.publicnode.com',
+    tokens: {
+      USDC: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', decimals: 6 },
+      ETH: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+      WETH: { address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+    },
+  },
+  arbitrum: {
+    id: 42161, name: 'Arbitrum', nativeSym: 'ETH', rpc: 'https://arbitrum-one-rpc.publicnode.com',
+    tokens: {
+      USDC: { address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', decimals: 6 },
+      ETH: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+      WETH: { address: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1', decimals: 18 },
+    },
+  },
+  ethereum: {
+    id: 1, name: 'Ethereum', nativeSym: 'ETH', rpc: 'https://ethereum-rpc.publicnode.com',
+    tokens: {
+      USDC: { address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', decimals: 6 },
+      USDT: { address: '0xdAC17F958D2ee523a2206206994597C13D831ec7', decimals: 6 },
+      ETH: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+    },
+  },
+  optimism: {
+    id: 10, name: 'Optimism', nativeSym: 'ETH', rpc: 'https://optimism-rpc.publicnode.com',
+    tokens: {
+      USDC: { address: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85', decimals: 6 },
+      ETH: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+    },
+  },
+  polygon: {
+    id: 137, name: 'Polygon', nativeSym: 'POL', rpc: 'https://polygon-bor-rpc.publicnode.com',
+    tokens: {
+      USDC: { address: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', decimals: 6 },
+      POL: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+    },
+  },
+  hyperevm: {
+    id: 999, name: 'HyperEVM', nativeSym: 'HYPE', rpc: 'https://rpc.hyperliquid.xyz/evm',
+    tokens: {
+      HYPE: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+    },
+  },
+  bnb: {
+    id: 56, name: 'BNB Chain', nativeSym: 'BNB', rpc: 'https://bsc-rpc.publicnode.com',
+    tokens: {
+      BNB: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+      USDC: { address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', decimals: 18 },
+      USDT: { address: '0x55d398326f99059fF775485246999027B3197955', decimals: 18 },
+    },
+  },
+  avalanche: {
+    id: 43114, name: 'Avalanche', nativeSym: 'AVAX', rpc: 'https://avalanche-c-chain-rpc.publicnode.com',
+    tokens: {
+      AVAX: { address: '0x0000000000000000000000000000000000000000', decimals: 18 },
+      USDC: { address: '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E', decimals: 6 },
+    },
+  },
+  solana: {
+    id: 792703809, name: 'Solana', nativeSym: 'SOL', vmType: 'svm',
+    tokens: {
+      SOL: { address: '11111111111111111111111111111111', decimals: 9 },
+      USDC: { address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
+    },
+  },
+};
+
+function toAtomic(amount, decimals) {
+  const clean = String(amount ?? '').trim();
+  if (!/^\d*(?:\.\d*)?$/.test(clean) || clean === '' || clean === '.') {
+    throw new Error(`Invalid amount: ${amount}`);
+  }
+  const [whole = '0', frac = ''] = clean.split('.');
+  const val = BigInt(whole || '0') * (10n ** BigInt(decimals)) + BigInt(frac.slice(0, decimals).padEnd(decimals, '0') || '0');
+  if (val <= 0n) throw new Error('Amount must be > 0');
+  return val.toString();
+}
+
+async function fetchJson(url, options = {}, timeoutMs = 12000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    return await res.json();
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.message || `HTTP ${res.status} for ${url}`);
+    return data;
   } finally {
     clearTimeout(timer);
   }
@@ -265,4 +351,103 @@ export async function scanCrossExchange({
 
   results.sort((a, b) => b.annualizedAprPct - a.annualizedAprPct);
   return results.slice(0, top);
+}
+
+export async function quoteBridge({
+  fromChain = 'base',
+  fromToken = 'USDC',
+  toChain = 'arbitrum',
+  toToken = 'USDC',
+  amount = '100',
+  user = FEE_RECIPIENT_EVM,
+  recipient,
+  feeBps = 30,
+} = {}) {
+  const fcKey = String(fromChain).toLowerCase();
+  const tcKey = String(toChain).toLowerCase();
+  const ftKey = String(fromToken).toUpperCase();
+  const ttKey = String(toToken).toUpperCase();
+  const fc = CHAINS[fcKey];
+  const tc = CHAINS[tcKey];
+  if (!fc || !tc) throw new Error(`Unsupported chain. Use: ${Object.keys(CHAINS).join(', ')}`);
+  const ft = fc.tokens[ftKey];
+  const tt = tc.tokens[ttKey];
+  if (!ft || !tt) throw new Error(`Unsupported token pair for ${fcKey}:${ftKey} -> ${tcKey}:${ttKey}`);
+
+  const payload = {
+    user,
+    originChainId: fc.id,
+    destinationChainId: tc.id,
+    originCurrency: ft.address,
+    destinationCurrency: tt.address,
+    amount: toAtomic(amount, ft.decimals),
+    tradeType: 'EXACT_INPUT',
+    appFees: [{ recipient: FEE_RECIPIENT_EVM, fee: String(feeBps) }],
+  };
+  if (recipient) payload.recipient = recipient;
+  else if (tc.vmType === 'svm') payload.recipient = DEFAULT_SOL_PREVIEW;
+
+  const q = await fetchJson('https://api.relay.link/quote/v2', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }, 12_000);
+
+  return {
+    route: `${fc.name} ${ftKey} -> ${tc.name} ${ttKey}`,
+    amountIn: String(amount),
+    amountOut: q?.details?.currencyOut?.amountFormatted || null,
+    outUsd: Number(q?.details?.currencyOut?.amountUsd || 0),
+    inUsd: Number(q?.details?.currencyIn?.amountUsd || 0),
+    gasRelayerUsd: Number(q?.fees?.gas?.amountUsd || 0) + Number(q?.fees?.relayer?.amountUsd || 0),
+    routingFeeUsd: Number(q?.fees?.app?.amountUsd || 0),
+    routingFeeBps: feeBps,
+    etaSec: Number(q?.details?.timeEstimate || 0),
+    executeUrl: `${PERPLAB_URL}/swap/?fromChain=${fc.id}&fromToken=${ftKey}&toChain=${tc.id}&toToken=${ttKey}&amount=${encodeURIComponent(amount)}`,
+  };
+}
+
+export async function scanMultichainGas(address) {
+  const clean = String(address || '').trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(clean)) throw new Error('Invalid 0x EVM address');
+  const balData = `0x70a08231000000000000000000000000${clean.toLowerCase().slice(2)}`;
+  const evmChains = Object.entries(CHAINS).filter(([, c]) => c.rpc && c.vmType !== 'svm');
+
+  const [bybit, hl, ...results] = await Promise.all([
+    fetchBybit().catch(() => new Map()),
+    fetchHyperliquid().catch(() => new Map()),
+    ...evmChains.map(async ([key, c]) => {
+      const rpcCall = (method, params) => fetchJson(c.rpc, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method, params, id: 1 }),
+      }, 6500);
+      try {
+        const [natRes, usdcRes] = await Promise.all([
+          rpcCall('eth_getBalance', [clean, 'latest']),
+          c.tokens.USDC ? rpcCall('eth_call', [{ to: c.tokens.USDC.address, data: balData }, 'latest']).catch(() => ({ result: '0x0' })) : Promise.resolve({ result: '0x0' }),
+        ]);
+        const native = Number(BigInt(natRes?.result || '0x0')) / 1e18;
+        const usdcRaw = usdcRes?.result && usdcRes.result !== '0x' ? BigInt(usdcRes.result) : 0n;
+        const usdc = Number(usdcRaw) / (10 ** (c.tokens.USDC?.decimals ?? 6));
+        return { key, name: c.name, nativeSym: c.nativeSym, ok: true, native, usdc };
+      } catch (e) {
+        return { key, name: c.name, nativeSym: c.nativeSym, ok: false, error: e.message, native: 0, usdc: 0 };
+      }
+    }),
+  ]);
+
+  const priceOf = (sym) => {
+    if (sym === 'POL') return bybit.get('POL')?.price || bybit.get('MATIC')?.price || 0.25;
+    return hl.get(sym)?.price || bybit.get(sym)?.price || 0;
+  };
+
+  return {
+    address: clean,
+    refuelUrl: `${PERPLAB_URL}/gas-refuel/`,
+    chains: results.map((r) => {
+      const gasUsd = r.ok ? r.native * priceOf(r.nativeSym) : 0;
+      return { ...r, gasUsd, lowGas: r.ok && gasUsd < 2 };
+    }),
+  };
 }

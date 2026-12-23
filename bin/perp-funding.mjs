@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { calcLiquidation, fetchBybit, fetchHyperliquid, scanCrossExchange } from '../src/index.mjs';
+import { calcLiquidation, fetchBybit, fetchHyperliquid, quoteBridge, scanCrossExchange, scanMultichainGas } from '../src/index.mjs';
 
 function parseArgs(argv) {
   const args = { _: [] };
@@ -21,14 +21,19 @@ const fmtPct = (x, d = 4) => (x === null || !Number.isFinite(x) ? '   —    ' :
 const fmtPx = (x) => (x >= 1000 ? `$${x.toFixed(2)}` : x >= 1 ? `$${x.toFixed(4)}` : `$${x.toFixed(6)}`);
 
 function printHelp() {
-  console.log(`perp-funding — Cross-exchange perpetual funding arbitrage & liquidation CLI
+  console.log(`perp-funding v2.0.0 — Funding arbitrage, liquidation, bridge quote & gas CLI
 
 Usage:
-  perp-funding scan [--min-vol 5000000] [--top 15] [--capital 10000] [--lev 2] [--json]
-  perp-funding liq  --sym BTC [--side long|short] [--entry <px>] [--lev 10] [--margin 1000] [--exchange hyperliquid|bybit|okx] [--mmr 0.005] [--json]
+  perp-funding scan         [--min-vol 5000000] [--top 15] [--capital 10000] [--lev 2] [--json]
+  perp-funding liq          --sym BTC [--side long|short] [--entry <px>] [--lev 10] [--margin 1000] [--exchange hyperliquid|bybit|okx] [--mmr 0.005] [--json]
+  perp-funding bridge-quote --from base:USDC --to arbitrum:USDC --amount 250 [--recipient <addr>] [--json]
+  perp-funding gas-check    --address <0x...> [--json]
 
-Interactive web dashboard:
-  https://ilyakasterinbn-maker.github.io/hyperliquid-funding-scanner/`);
+MCP Server (stdio):
+  perp-funding-mcp
+
+Interactive web suite:
+  https://ilyakasterinbn-maker.github.io/`);
 }
 
 async function main() {
@@ -45,14 +50,8 @@ async function main() {
     const top = Number(args.top ?? 15);
     const capital = Number(args.capital ?? 10_000);
     const leverage = Number(args.lev ?? 2);
-    const includeOkx = !args['no-okx'];
-    const rows = await scanCrossExchange({ minVol, top, capital, leverage, includeOkx });
-
-    if (args.json) {
-      console.log(JSON.stringify(rows, null, 2));
-      return;
-    }
-
+    const rows = await scanCrossExchange({ minVol, top, capital, leverage, includeOkx: !args['no-okx'] });
+    if (args.json) { console.log(JSON.stringify(rows, null, 2)); return; }
     console.log(`\nPerpLab Live 3-Venue Funding Spreads (Bybit / OKX / Hyperliquid) | Cap: $${capital} | Lev: ${leverage}x\n`);
     console.log('SYMBOL     PRICE         BYBIT 8h    HL 8h       OKX 8h      SPREAD      APR%     BE(d)   LONG -> SHORT');
     console.log('-'.repeat(106));
@@ -84,15 +83,55 @@ async function main() {
       mmr: Number(args.mmr ?? 0.005),
       orderType: args.order || 'taker',
     });
-    if (args.json) {
-      console.log(JSON.stringify({ sym, entry, ...res }, null, 2));
-      return;
-    }
+    if (args.json) { console.log(JSON.stringify({ sym, entry, ...res }, null, 2)); return; }
     console.log(`\n${sym} ${res.side.toUpperCase()} on ${res.exchange} | Entry: ${fmtPx(entry)} | Notional: $${res.notional.toFixed(2)}`);
     console.log(`Est. Liquidation : ${fmtPx(res.liqPrice)} (${res.distPct.toFixed(2)}% move)`);
     console.log(`Breakeven Exit   : ${fmtPx(res.breakevenPrice)}`);
     console.log(`Round-Trip Fees  : $${res.roundTripFee.toFixed(2)}`);
     console.log('\nFull calculator  : https://ilyakasterinbn-maker.github.io/liquidation-calculator/\n');
+    return;
+  }
+
+  if (cmd === 'bridge-quote') {
+    const [fromChain = 'base', fromToken = 'USDC'] = String(args.from || 'base:USDC').split(':');
+    const [toChain = 'arbitrum', toToken = 'USDC'] = String(args.to || 'arbitrum:USDC').split(':');
+    const q = await quoteBridge({
+      fromChain,
+      fromToken,
+      toChain,
+      toToken,
+      amount: String(args.amount || '100'),
+      recipient: args.recipient,
+    });
+    if (args.json) { console.log(JSON.stringify(q, null, 2)); return; }
+    console.log(`\nRelay v2 Quote: ${q.route}`);
+    console.log(`Input           : ${q.amountIn} ${fromToken.toUpperCase()} (~$${q.inUsd.toFixed(2)})`);
+    console.log(`Est. Output     : ${q.amountOut} ${toToken.toUpperCase()} (~$${q.outUsd.toFixed(2)})`);
+    console.log(`Gas + Relayer   : $${q.gasRelayerUsd.toFixed(4)}`);
+    console.log(`Routing Fee     : $${q.routingFeeUsd.toFixed(4)} (${(q.routingFeeBps / 100).toFixed(2)}%)`);
+    console.log(`Settlement ETA  : ~${Math.max(1, Math.round(q.etaSec))}s`);
+    console.log(`Execute in Web  : ${q.executeUrl}\n`);
+    return;
+  }
+
+  if (cmd === 'gas-check') {
+    const address = args.address || args._[1];
+    if (!address) throw new Error('Pass --address <0x...>');
+    const res = await scanMultichainGas(address);
+    if (args.json) { console.log(JSON.stringify(res, null, 2)); return; }
+    console.log(`\n8-Chain EVM Gas & USDC Scan: ${res.address}\n`);
+    console.log('CHAIN          NATIVE GAS            GAS USD    USDC         STATUS');
+    console.log('-'.repeat(72));
+    for (const c of res.chains) {
+      if (!c.ok) {
+        console.log(`${c.name.padEnd(14)} ERROR: ${c.error}`);
+        continue;
+      }
+      console.log(
+        `${c.name.padEnd(14)} ${(c.native.toFixed(5) + ' ' + c.nativeSym).padEnd(21)} $${c.gasUsd.toFixed(2).padEnd(9)} $${c.usdc.toFixed(2).padEnd(11)} ${c.lowGas ? 'LOW GAS' : 'OK'}`
+      );
+    }
+    console.log(`\nRefuel in 1 click: ${res.refuelUrl}\n`);
     return;
   }
 

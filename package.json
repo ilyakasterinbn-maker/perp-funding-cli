@@ -1,17 +1,20 @@
 {
   "name": "perp-funding-cli",
-  "version": "1.0.0",
-  "description": "Zero-dependency CLI & ESM library to scan live cross-exchange perpetual funding-rate arbitrage spreads (Bybit, OKX, Hyperliquid) and compute exact liquidation prices.",
+  "version": "2.0.0",
+  "description": "Zero-dependency CLI, ESM library, stdio MCP server & hourly GitHub Actions alert bot for 3-venue perpetual funding arbitrage (Bybit, OKX, Hyperliquid), Relay v2 cross-chain bridge quotes (9 chains), and 8-chain EVM wallet gas scanning.",
   "type": "module",
   "bin": {
-    "perp-funding": "./bin/perp-funding.mjs"
+    "perp-funding": "./bin/perp-funding.mjs",
+    "perp-funding-mcp": "./bin/perp-funding-mcp.mjs"
   },
   "exports": {
     ".": "./src/index.mjs"
   },
   "scripts": {
     "test": "node test.mjs",
-    "scan": "node bin/perp-funding.mjs scan --top 15"
+    "scan": "node bin/perp-funding.mjs scan --top 15",
+    "mcp": "node bin/perp-funding-mcp.mjs",
+    "alerts": "node src/alerts.mjs --dry-run"
   },
   "engines": {
     "node": ">=18"
@@ -23,6 +26,11 @@
     "hyperliquid",
     "bybit",
     "okx",
+    "mcp-server",
+    "model-context-protocol",
+    "relay-bridge",
+    "hyperevm",
+    "solana",
     "crypto",
     "quant",
     "cli"
