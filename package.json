@@ -1,0 +1,36 @@
+{
+  "name": "perp-funding-cli",
+  "version": "1.0.0",
+  "description": "Zero-dependency CLI & ESM library to scan live cross-exchange perpetual funding-rate arbitrage spreads (Bybit, OKX, Hyperliquid) and compute exact liquidation prices.",
+  "type": "module",
+  "bin": {
+    "perp-funding": "./bin/perp-funding.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "test": "node test.mjs",
+    "scan": "node bin/perp-funding.mjs scan --top 15"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "perpetual-futures",
+    "funding-rate",
+    "arbitrage",
+    "hyperliquid",
+    "bybit",
+    "okx",
+    "crypto",
+    "quant",
+    "cli"
+  ],
+  "license": "MIT",
+  "homepage": "https://ilyakasterinbn-maker.github.io/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ilyakasterinbn-maker/perp-funding-cli.git"
+  }
+}
