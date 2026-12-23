@@ -305,18 +305,20 @@ export async function scanCrossExchange({
   includeOkx = true,
 } = {}) {
   const [bybit, hl, okxTickers] = await Promise.all([
-    fetchBybit(),
+    fetchBybit().catch(() => new Map()),
     fetchHyperliquid(),
     includeOkx ? fetchOkxTickers().catch(() => new Map()) : Promise.resolve(new Map()),
   ]);
 
   const candidates = [];
   for (const [base, h] of hl.entries()) {
-    const b = bybit.get(base);
-    if (!b) continue;
-    if (h.volume24h < minVol && b.volume24h < minVol) continue;
-    const rawSpread = Math.abs(b.funding8h - h.funding8h);
-    candidates.push({ base, b, h, oTicker: okxTickers.get(base) || null, rawSpread });
+    const b = bybit.get(base) || null;
+    const oTicker = okxTickers.get(base) || null;
+    if (!b && !oTicker) continue;
+    const maxVol = Math.max(h.volume24h, b?.volume24h || 0, oTicker?.volume24h || 0);
+    if (maxVol < minVol) continue;
+    const rawSpread = b ? Math.abs(b.funding8h - h.funding8h) : Math.abs(h.funding8h);
+    candidates.push({ base, b, h, oTicker, rawSpread });
   }
   candidates.sort((x, y) => y.rawSpread - x.rawSpread);
 
@@ -334,17 +336,18 @@ export async function scanCrossExchange({
 
   const results = [];
   for (const c of shortlist) {
-    const quotes = { bybit: c.b, hyperliquid: c.h };
+    const quotes = { hyperliquid: c.h };
+    if (c.b) quotes.bybit = c.b;
     if (c.o) quotes.okx = c.o;
     const best = findBestArb(quotes, { capital, leverage });
     if (!best) continue;
     results.push({
       base: c.base,
-      price: c.h.price || c.b.price,
-      bybit8h: c.b.funding8h,
+      price: c.h.price || c.b?.price || c.o?.price || 0,
+      bybit8h: c.b?.funding8h ?? null,
       hl8h: c.h.funding8h,
       okx8h: c.o?.funding8h ?? null,
-      volumeMin24h: Math.min(c.b.volume24h, c.h.volume24h),
+      volumeMin24h: Math.min(c.h.volume24h, c.b?.volume24h ?? c.o?.volume24h ?? c.h.volume24h),
       ...best,
     });
   }

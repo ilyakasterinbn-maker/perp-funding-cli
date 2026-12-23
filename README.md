@@ -48,7 +48,7 @@ Works identically in Claude Desktop (`claude_desktop_config.json`), Cursor (`.cu
 ## Free Hourly Funding Alerts (GitHub Actions)
 1. Fork this repository.
 2. Add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (and/or `DISCORD_WEBHOOK_URL`) under **Settings → Secrets and variables → Actions**.
-3. Enable **Hourly Funding Rate Alerts** in the **Actions** tab.
+3. Uncomment the `schedule:` block in `.github/workflows/funding-alerts.yml` (disabled by default so the template repo doesn't run unconfigured) and enable **Hourly Funding Rate Alerts** in the **Actions** tab.
 
 ## License
 MIT
